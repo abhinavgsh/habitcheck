@@ -17,6 +17,57 @@ function extractAppId(input: string): string | null {
   return null;
 }
 
+async function callGeminiWithFallback(
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<string> {
+  const attempts = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+  ];
+
+  let lastError = "Model temporarily unavailable. Please try again in a few seconds.";
+
+  for (let i = 0; i < attempts.length; i++) {
+    const model = attempts[i];
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.2,
+          },
+        }),
+      }
+    );
+
+    if (res.ok) {
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) return text;
+    } else {
+      const errText = await res.text();
+      lastError = `(${model}) ${res.status}: ${errText}`;
+      // Wait 1.5s before next fallback/retry on transient overload
+      if (i < attempts.length - 1) {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+  }
+
+  throw new Error(
+    "The AI engine is experiencing a brief traffic spike. Please click Run Diligence again in 5 seconds. " +
+      lastError
+  );
+}
+
 export async function POST(req: Request) {
   try {
     const { query } = await req.json();
@@ -35,7 +86,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Resolve App ID (direct ID/URL or search Play Store in India)
+    // 1. Resolve App ID
     let appId = extractAppId(query);
     if (!appId) {
       const searchResults = await gplay.search({
@@ -53,7 +104,7 @@ export async function POST(req: Request) {
       appId = searchResults[0].appId;
     }
 
-    // 2. Fetch App Metadata + Stratified Reviews (3-star, 1-star, 5-star) in parallel
+    // 2. Fetch App Metadata + Stratified Reviews (45 / 30 / 25)
     const [appMeta, reviews3, reviews1, reviews5] = await Promise.all([
       gplay.app({ appId, country: "in", lang: "en" }),
       gplay.reviews({ appId, country: "in", lang: "en", sort: gplay.sort.NEWEST, num: 45, score: 3 }),
@@ -82,7 +133,6 @@ ${formatReviews(reviews1.data || [])}
 ${formatReviews(reviews5.data || [])}
 `.trim();
 
-    // 3. Run Consumer VC Diligence Analysis via Gemini 2.5 Flash
     const systemPrompt = `You are a sharp Consumer Venture Capital investor in Bengaluru evaluating Indian consumer apps.
 Your job is to diagnose "Real Habit vs. Fake Retention" from raw Google Play Store reviews.
 Be blunt, specific, and grounded strictly in the provided reviews. Never hallucinate quotes.
@@ -127,33 +177,7 @@ Analyze the following stratified reviews and generate the Consumer Diligence Tea
 
 ${combinedReviews}`;
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.2,
-          },
-        }),
-      }
-    );
-
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      return NextResponse.json({ error: `LLM Error: ${errText}` }, { status: 500 });
-    }
-
-    const geminiData = await geminiRes.json();
-    const rawJson = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawJson) {
-      return NextResponse.json({ error: "Model returned an empty response." }, { status: 500 });
-    }
-
+    const rawJson = await callGeminiWithFallback(apiKey, systemPrompt, userPrompt);
     const analysis = JSON.parse(rawJson);
 
     return NextResponse.json({
