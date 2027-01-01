@@ -18,10 +18,19 @@ import {
   ShieldAlert,
   BookOpen,
   X,
+  Zap,
+  Brain,
+  Activity,
 } from "lucide-react";
 
 type Quote = { stars: number; date: string; text: string };
 type ChurnDriver = { driver: string; explanation: string; verbatim_quotes: Quote[] };
+type JourneyStage = {
+  stage: string;
+  status: "Healthy" | "Strained" | "Broken";
+  is_primary_fracture: boolean;
+  diagnosis: string;
+};
 
 type TearSheetResponse = {
   meta: {
@@ -44,6 +53,12 @@ type TearSheetResponse = {
       willingness_to_pay: number;
       churn_risk: number;
     };
+    behavioral_lens?: {
+      system1_pull: string;
+      system2_jolt: string;
+      trust_tax_verdict: string;
+    };
+    journey_fracture_map?: JourneyStage[];
     habit_vs_retention: string[];
     monetization_friction: string[];
     silent_churn_drivers: ChurnDriver[];
@@ -61,8 +76,8 @@ const QUICK_APPS = [
 const AGENT_STEPS = [
   "Resolving Android package & Play Store metadata (India)...",
   "Pulling stratified sample: 45 three-star, 30 one-star, 25 five-star reviews...",
-  "Separating organic habit signals from subsidy & paywall friction...",
-  "Extracting verbatim churn evidence & founder diligence questions...",
+  "Diagnosing System 1 habit pull vs. System 2 trust jolts...",
+  "Mapping consumer journey fractures & verbatim churn proof...",
 ];
 
 export default function Home() {
@@ -125,6 +140,38 @@ export default function Home() {
         data.analysis.scores.churn_risk +
         "/10",
       "",
+    ];
+
+    if (data.analysis.behavioral_lens) {
+      lines.push(
+        "## Behavioral Lens (System 1 vs. System 2)",
+        "- **System 1 Pull (Automaticity):** " + data.analysis.behavioral_lens.system1_pull,
+        "- **System 2 Jolt (Trust Tax):** " + data.analysis.behavioral_lens.system2_jolt,
+        "- **Verdict:** " + data.analysis.behavioral_lens.trust_tax_verdict,
+        ""
+      );
+    }
+
+    if (data.analysis.journey_fracture_map) {
+      lines.push(
+        "## Consumer Journey Fracture Map",
+        ...data.analysis.journey_fracture_map.map(
+          (j, idx) =>
+            "0" +
+            (idx + 1) +
+            ". **" +
+            j.stage +
+            "** [" +
+            j.status +
+            (j.is_primary_fracture ? " · PRIMARY FRACTURE" : "") +
+            "]: " +
+            j.diagnosis
+        ),
+        ""
+      );
+    }
+
+    lines.push(
       "## Real Habit vs. Fake Retention",
       ...data.analysis.habit_vs_retention.map((b) => "- " + b),
       "",
@@ -141,8 +188,9 @@ export default function Home() {
         "",
       ]),
       "## 3 Questions I'd Ask the Founder",
-      ...data.analysis.founder_questions.map((q, i) => i + 1 + ". " + q),
-    ];
+      ...data.analysis.founder_questions.map((q, i) => i + 1 + ". " + q)
+    );
+
     navigator.clipboard.writeText(lines.join("\n"));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -155,6 +203,17 @@ export default function Home() {
       case "Utility Wedge":
         return "bg-sky-50 text-sky-800 border-sky-200";
       case "Subsidy-Dependent":
+        return "bg-amber-50 text-amber-800 border-amber-200";
+      default:
+        return "bg-red-50 text-red-800 border-red-200";
+    }
+  };
+
+  const stageStatusStyle = (status: string) => {
+    switch (status) {
+      case "Healthy":
+        return "bg-emerald-50 text-emerald-800 border-emerald-200";
+      case "Strained":
         return "bg-amber-50 text-amber-800 border-amber-200";
       default:
         return "bg-red-50 text-red-800 border-red-200";
@@ -181,13 +240,13 @@ export default function Home() {
             <span className="h-2.5 w-2.5 rounded-full bg-[#E84C1E] ring-4 ring-orange-500/15" />
             <span className="font-semibold tracking-tight text-sm uppercase">HabitCheck</span>
             <span className="text-xs text-neutral-400 font-mono hidden sm:inline">
-              v1.0 / INDIA CONSUMER DILIGENCE
+              v1.1 / BEHAVIORAL CONSUMER DILIGENCE
             </span>
           </div>
           <div className="flex items-center gap-2.5 text-xs font-mono">
             <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-neutral-200/80 text-neutral-500">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              45/30/25 Stratified
+              System 1/2 + Journey Map
             </span>
             <button
               type="button"
@@ -206,7 +265,7 @@ export default function Home() {
         <section className="mb-10 print:hidden">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-neutral-200/90 text-[11px] font-mono uppercase tracking-wider text-neutral-600 mb-5 shadow-2xs">
             <Terminal className="w-3.5 h-3.5 text-[#E84C1E]" />
-            Autonomous Play Store Diligence Agent
+            Behavioral UX × Venture Diligence Agent
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-neutral-950 leading-[1.08] mb-4">
@@ -214,9 +273,9 @@ export default function Home() {
             <span className="text-neutral-400">Fake Retention.</span>
           </h1>
           <p className="text-neutral-600 text-sm sm:text-base max-w-2xl leading-relaxed mb-7">
-            Average app ratings hide monetization leaks. Drop any Indian consumer app below to run
-            a stratified review teardown—surfacing willingness to pay, silent churn drivers, and
-            verbatim user proof in seconds.
+            Spreadsheets show churn after it happens. Drop any Indian consumer app below to run a
+            stratified behavioral teardown—pinpointing where System 1 habit breaks into System 2
+            suspicion and where consumer trust fractures.
           </p>
 
           {/* Search Container */}
@@ -285,7 +344,7 @@ export default function Home() {
           <section className="bg-white border border-neutral-200 rounded-2xl p-6 sm:p-8 shadow-xs mb-8">
             <div className="flex items-center gap-2.5 text-xs font-mono uppercase tracking-wider text-[#E84C1E] mb-5">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Agent Running Primary Diligence
+              Agent Running Behavioral Diligence
             </div>
             <div className="space-y-3">
               {AGENT_STEPS.map((step, i) => {
@@ -323,7 +382,7 @@ export default function Home() {
           </section>
         )}
 
-        {/* Empty State: Product Choices & Methodology Preview */}
+        {/* Empty State: Methodology Preview */}
         {!data && !loading && (
           <section className="mt-8 print:hidden">
             <div className="grid sm:grid-cols-3 gap-4">
@@ -332,36 +391,35 @@ export default function Home() {
                   01 / 45-30-25 SPLIT
                 </div>
                 <h3 className="text-sm font-semibold text-neutral-900 mb-1.5">
-                  Why 3★ Reviews Matter Most
+                  3★-Weighted Signal
                 </h3>
                 <p className="text-xs text-neutral-600 leading-relaxed">
-                  5★ reviews are often incentivized; 1★ reviews are frequently OTP or delivery
-                  bugs. 3★ reviews capture users who want the habit to stick—but hit pricing or UX
-                  walls.
+                  5★ reviews are often incentivized; 1★ reviews are frequently OTP bugs. 3★ reviews
+                  capture users who want the habit to stick—but hit pricing or UX walls.
                 </p>
               </div>
               <div className="bg-white/80 border border-neutral-200/80 rounded-xl p-5">
                 <div className="text-[11px] font-mono text-[#E84C1E] mb-2">
-                  02 / ZERO HALLUCINATION
+                  02 / SYSTEM 1 VS. 2
                 </div>
                 <h3 className="text-sm font-semibold text-neutral-900 mb-1.5">
-                  Verbatim User Evidence
+                  Habit vs. Trust Tax
                 </h3>
                 <p className="text-xs text-neutral-600 leading-relaxed">
-                  Every silent churn driver is anchored to word-for-word Play Store quotes with
-                  dates and star ratings—no generic AI summaries.
+                  Great consumer apps live in System 1 reflex. Retention dies when hidden fees or
+                  autopay traps jolt users into slow, skeptical System 2 deliberation.
                 </p>
               </div>
               <div className="bg-white/80 border border-neutral-200/80 rounded-xl p-5">
                 <div className="text-[11px] font-mono text-[#E84C1E] mb-2">
-                  03 / INVESTOR OUTPUT
+                  03 / JOURNEY FRACTURE
                 </div>
                 <h3 className="text-sm font-semibold text-neutral-900 mb-1.5">
-                  Tear-Sheet, Not a Chatbot
+                  Fixable Bug vs. Fatal Break
                 </h3>
                 <p className="text-xs text-neutral-600 leading-relaxed">
-                  Built for 30-second scannability. Export straight to Notion Markdown or a clean
-                  1-page PDF before a founder call.
+                  Maps where trust breaks across 4 journey stages—separating cheap onboarding fixes
+                  from fatal payment or support betrayal that poisons CAC.
                 </p>
               </div>
             </div>
@@ -371,7 +429,7 @@ export default function Home() {
                 onClick={() => setShowMethod(true)}
                 className="text-xs font-mono text-neutral-500 hover:text-neutral-950 underline underline-offset-4 cursor-pointer"
               >
-                Read full sampling &amp; diligence methodology →
+                Read full behavioral &amp; sampling methodology →
               </button>
             </div>
           </section>
@@ -540,6 +598,109 @@ export default function Home() {
               </div>
             </div>
 
+            {/* NEW: Behavioral Lens — System 1 vs. System 2 */}
+            {data.analysis.behavioral_lens && (
+              <div className="p-6 sm:p-8 border-b border-neutral-200/80 bg-[#FDFCFA]">
+                <div className="flex items-center justify-between gap-2 mb-5">
+                  <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-neutral-500 flex items-center gap-2">
+                    <Brain className="w-4 h-4 text-neutral-800" />
+                    Behavioral Lens · System 1 Habit vs. System 2 Trust Tax
+                  </h3>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 hidden sm:inline">
+                    UX Research Diagnostic
+                  </span>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-800 mb-2">
+                      <Zap className="w-3.5 h-3.5" />
+                      System 1 Pull (Reflex)
+                    </div>
+                    <p className="text-sm text-neutral-800 leading-relaxed">
+                      {data.analysis.behavioral_lens.system1_pull}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-orange-200/80 bg-orange-50/40 p-4">
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#C23B13] mb-2">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      System 2 Jolt (Suspicion)
+                    </div>
+                    <p className="text-sm text-neutral-800 leading-relaxed">
+                      {data.analysis.behavioral_lens.system2_jolt}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 px-4 py-3 rounded-lg bg-white border border-neutral-200/80 text-xs text-neutral-700 flex items-start gap-2">
+                  <span className="font-mono font-semibold uppercase text-neutral-400 shrink-0">
+                    Trust Verdict:
+                  </span>
+                  <span className="font-medium text-neutral-900">
+                    {data.analysis.behavioral_lens.trust_tax_verdict}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* NEW: 4-Stage Consumer Journey Fracture Map */}
+            {data.analysis.journey_fracture_map && data.analysis.journey_fracture_map.length > 0 && (
+              <div className="p-6 sm:p-8 border-b border-neutral-200/80">
+                <div className="flex items-center justify-between gap-2 mb-5">
+                  <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-neutral-500 flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[#E84C1E]" />
+                    Consumer Journey Fracture Map
+                  </h3>
+                  <span className="text-[10px] font-mono text-neutral-400 hidden sm:inline">
+                    WHERE TRUST ACTUALLY BREAKS
+                  </span>
+                </div>
+
+                <div className="grid sm:grid-cols-4 gap-3">
+                  {data.analysis.journey_fracture_map.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className={
+                        "rounded-xl p-4 border flex flex-col justify-between transition " +
+                        (item.is_primary_fracture
+                          ? "bg-orange-50/50 border-[#E84C1E] ring-1 ring-[#E84C1E]/20"
+                          : "bg-[#FAFAF8] border-neutral-200/80")
+                      }
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-1 mb-2.5">
+                          <span className="text-[10px] font-mono text-neutral-400">
+                            0{idx + 1}
+                          </span>
+                          <span
+                            className={
+                              "text-[10px] font-mono font-medium px-2 py-0.5 rounded-full border " +
+                              stageStatusStyle(item.status)
+                            }
+                          >
+                            {item.status}
+                          </span>
+                        </div>
+                        <h4 className="text-xs font-semibold text-neutral-950 mb-1.5">
+                          {item.stage}
+                        </h4>
+                        <p className="text-xs text-neutral-600 leading-relaxed">
+                          {item.diagnosis}
+                        </p>
+                      </div>
+
+                      {item.is_primary_fracture && (
+                        <div className="mt-3 pt-2 border-t border-orange-200/80 text-[10px] font-mono font-semibold uppercase tracking-wider text-[#E84C1E]">
+                          ● Primary Fracture
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Two-Column Synthesis */}
             <div className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200/80 border-b border-neutral-200/80">
               <div className="p-6 sm:p-8">
@@ -656,7 +817,7 @@ export default function Home() {
             onClick={() => setShowMethod(true)}
             className="hover:text-neutral-900 underline underline-offset-4 cursor-pointer"
           >
-            Why 100 Stratified Reviews?
+            Why 100 Stratified Reviews &amp; System 1/2?
           </button>
         </footer>
       </div>
@@ -675,7 +836,7 @@ export default function Home() {
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#E84C1E]" />
                 <h2 className="text-sm font-semibold tracking-tight uppercase">
-                  Research &amp; Sampling Methodology
+                  Research &amp; Behavioral Methodology
                 </h2>
               </div>
               <button
@@ -703,7 +864,6 @@ export default function Home() {
                   to construct a deliberate 100-review stratified sample:
                 </p>
 
-                {/* Visual Split Bar */}
                 <div className="h-3 w-full rounded-full overflow-hidden flex mb-3 border border-neutral-200">
                   <div className="bg-amber-500 h-full" style={{ width: "45%" }} />
                   <div className="bg-[#E84C1E] h-full" style={{ width: "30%" }} />
@@ -739,43 +899,31 @@ export default function Home() {
                     </p>
                   </div>
                 </div>
-                <p className="text-xs text-neutral-500 mt-3">
-                  <strong className="text-neutral-700">Why skip 2★ and 4★?</strong> They dilute
-                  token focus without introducing distinct behavioral archetypes; concentrating on
-                  3★ + extremes sharpens contrast while keeping latency under 10 seconds.
-                </p>
               </div>
 
-              {/* Section 2: Filtering & Synthesis */}
+              {/* Section 2: Behavioral Lens */}
               <div className="pt-4 border-t border-neutral-200">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-[#E84C1E] mb-1.5">
-                  02 / Noise Filtering &amp; Zero-Hallucination Constraints
+                  02 / Behavioral UX Frameworks (Why Not Plain Sentiment?)
                 </div>
-                <ul className="space-y-2 text-xs text-neutral-600">
+                <ul className="space-y-2.5 text-xs text-neutral-600">
                   <li className="flex gap-2">
                     <span className="font-mono text-neutral-400">•</span>
                     <span>
-                      <strong className="text-neutral-800">Low-signal stripping:</strong> Any
-                      review under 20 characters (e.g., &ldquo;Nice app&rdquo;, &ldquo;Good&rdquo;)
-                      is dropped before synthesis to filter out bot/incentivized padding.
+                      <strong className="text-neutral-800">System 1 vs. System 2 Friction:</strong>{" "}
+                      Durable consumer habits operate in System 1 (fast, effortless reflex). Churn
+                      accelerates when hidden fees, aggressive paywalls, or broken promises jolt
+                      users into System 2 (slow skepticism and betrayal aversion).
                     </span>
                   </li>
                   <li className="flex gap-2">
                     <span className="font-mono text-neutral-400">•</span>
                     <span>
-                      <strong className="text-neutral-800">Recency bias by design:</strong> Sorting
-                      by <code className="font-mono bg-neutral-100 px-1 rounded">NEWEST</code>{" "}
-                      ensures recent paywall changes or service degradation aren&apos;t masked by
-                      years-old legacy ratings.
-                    </span>
-                  </li>
-                  <li className="flex gap-2">
-                    <span className="font-mono text-neutral-400">•</span>
-                    <span>
-                      <strong className="text-neutral-800">Auditable synthesis:</strong> Runs at
-                      low temperature (<code className="font-mono bg-neutral-100 px-1 rounded">0.2</code>)
-                      with strict JSON schema enforcement—forcing every churn claim to cite
-                      word-for-word verbatim reviews with dates.
+                      <strong className="text-neutral-800">4-Stage Journey Fracture Map:</strong>{" "}
+                      Not all 1-star complaints are equal. A fracture at{" "}
+                      <em>Onboarding</em> is a cheap UX fix; a fracture at{" "}
+                      <em>Paywall</em> or <em>Recovery &amp; Trust</em> poisons organic
+                      word-of-mouth and permanently inflates CAC.
                     </span>
                   </li>
                 </ul>
@@ -784,16 +932,19 @@ export default function Home() {
               {/* Section 3: Limitations */}
               <div className="pt-4 border-t border-neutral-200">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-500 mb-1.5">
-                  03 / Known Limitations &amp; Trade-Offs (v1)
+                  03 / Noise Filtering &amp; Honest Limitations (v1)
                 </div>
                 <p className="text-xs text-neutral-600 leading-relaxed">
-                  Play Store reviews represent ~95% of Indian mass-consumer mobile volume, but skew
-                  away from iOS-heavy Tier-1 affluent niches and reflect a vocal self-selected
-                  minority. HabitCheck is designed as a{" "}
+                  Reviews under 20 characters (&ldquo;Nice app&rdquo;) are stripped before
+                  synthesis, and the LLM runs at temperature{" "}
+                  <code className="font-mono bg-neutral-100 px-1 rounded">0.2</code> with strict
+                  verbatim quote grounding. Play Store data captures ~95% of Indian mass-consumer
+                  volume but skews away from iOS-only affluent niches and reflects a vocal
+                  minority. HabitCheck is built as a{" "}
                   <strong className="text-neutral-800">
                     fast hypothesis generator before a founder call
                   </strong>
-                  —not a substitute for cohort retention curves or unit-economics diligence.
+                  —not a substitute for cohort retention curves.
                 </p>
               </div>
             </div>

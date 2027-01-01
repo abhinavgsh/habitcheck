@@ -55,7 +55,6 @@ async function callGeminiWithFallback(
     } else {
       const errText = await res.text();
       lastError = `(${model}) ${res.status}: ${errText}`;
-      // Wait 1.5s before next fallback/retry on transient overload
       if (i < attempts.length - 1) {
         await new Promise((r) => setTimeout(r, 1500));
       }
@@ -133,8 +132,8 @@ ${formatReviews(reviews1.data || [])}
 ${formatReviews(reviews5.data || [])}
 `.trim();
 
-    const systemPrompt = `You are a sharp Consumer Venture Capital investor in Bengaluru evaluating Indian consumer apps.
-Your job is to diagnose "Real Habit vs. Fake Retention" from raw Google Play Store reviews.
+    const systemPrompt = `You are a sharp Consumer Venture Capital investor and behavioral UX researcher in Bengaluru evaluating Indian consumer apps.
+Your job is to diagnose "Real Habit vs. Fake Retention" from raw Google Play Store reviews using behavioral economics (System 1 automaticity vs. System 2 suspicion/trust tax) and consumer journey fracture analysis.
 Be blunt, specific, and grounded strictly in the provided reviews. Never hallucinate quotes.
 Every quote in "verbatim_quotes" MUST be copied word-for-word from the input reviews.
 
@@ -147,6 +146,37 @@ Return ONLY valid JSON matching this exact schema:
     "willingness_to_pay": number (1-10),
     "churn_risk": number (1-10)
   },
+  "behavioral_lens": {
+    "system1_pull": "1-2 sentences on what triggers fast, effortless, automatic repeat usage (System 1 reflex).",
+    "system2_jolt": "1-2 sentences on the exact moment users are snapped out of flow into slow suspicion, mental math, or betrayal aversion (System 2 friction).",
+    "trust_tax_verdict": "1 crisp sentence summarizing whether the app compounds trust or taxes it."
+  },
+  "journey_fracture_map": [
+    {
+      "stage": "Onboarding & Promise",
+      "status": "Healthy" | "Strained" | "Broken",
+      "is_primary_fracture": boolean,
+      "diagnosis": "1 crisp sentence on expectation vs. first-5-minute reality."
+    },
+    {
+      "stage": "Core Utility Loop",
+      "status": "Healthy" | "Strained" | "Broken",
+      "is_primary_fracture": boolean,
+      "diagnosis": "1 crisp sentence on whether the core job-to-be-done actually delivers."
+    },
+    {
+      "stage": "Paywall & Value Exchange",
+      "status": "Healthy" | "Strained" | "Broken",
+      "is_primary_fracture": boolean,
+      "diagnosis": "1 crisp sentence on pricing clarity, paywall fairness, or autopay friction."
+    },
+    {
+      "stage": "Recovery & Trust",
+      "status": "Healthy" | "Strained" | "Broken",
+      "is_primary_fracture": boolean,
+      "diagnosis": "1 crisp sentence on refunds, support, cancellation, and what happens when things break."
+    }
+  ],
   "habit_vs_retention": [
     "3 sharp bullets explaining why users actually stay vs whether retention is subsidized or fragile."
   ],
@@ -165,7 +195,8 @@ Return ONLY valid JSON matching this exact schema:
   "founder_questions": [
     "3 sharp, non-generic diligence questions an investor should ask the founder based on these reviews."
   ]
-}`;
+}
+Make sure EXACTLY ONE item in "journey_fracture_map" has "is_primary_fracture": true (the biggest retention leak).`;
 
     const userPrompt = `App Name: ${appMeta.title}
 Developer: ${appMeta.developer}
